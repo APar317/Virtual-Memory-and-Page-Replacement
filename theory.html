@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Theory | Virtual Memory and Page Replacement - Virtual Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./assets/katex/katex.min.css">
+  <link rel="stylesheet" href="./css/layout.css?v=4">
+  <link rel="stylesheet" href="./css/style.css?v=4">
+</head>
+<body class="vlabs-page">
+  <header class="vlabs-header">
+    <nav class="vlabs-navbar" aria-label="Main header navigation">
+      <div class="vlabs-header-left">
+        <button class="navbar-toggler" id="sidebarToggleBtn" type="button" aria-label="Toggle Navigation Menu">
+          <span class="navbar-toggler-icon"><span></span></span>
+        </button>
+        <a href="https://vlab.co.in" class="navbar-brand" target="_blank" rel="noopener noreferrer">
+          <img src="./assets/images/vlabs-color-small-moe.jpg" alt="Virtual Labs Logo" class="vlabs-logo">
+        </a>
+      </div>
+      <div class="vlabs-header-right">
+        <div class="svc-rating-display" id="headerStarsDisplay"></div>
+        <button type="button" class="v-button" id="rateMeBtn">Rate Me</button>
+        <button type="button" class="v-button" id="reportBugBtn">Report a Bug</button>
+      </div>
+    </nav>
+  </header>
+
+  <div class="nav-drawer-backdrop" id="popupMenu">
+    <div class="nav-drawer-dialog">
+      <div class="nav-drawer-header">
+        <img src="./assets/images/vlabs-color-small-moe.jpg" alt="Virtual Labs Logo" class="vlabs-logo">
+        <button type="button" class="modal-close-btn" id="closeDrawerBtn" aria-label="Close Menu">&times;</button>
+      </div>
+      <div class="nav-drawer-body nav-menu">
+        <a href="index.html">Aim</a>
+        <a href="theory.html" class="current-item">Theory</a>
+        <a href="pretest.html">Pretest</a>
+        <a href="procedure.html">Procedure</a>
+        <a href="simulation.html">Simulation</a>
+        <a href="posttest.html">Posttest</a>
+        <a href="references.html">References</a>
+        <a href="contributors.html">Contributors</a>
+        <a href="feedback.html">Feedback</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="vlabs-page-main">
+    <div class="breadcrumbs">
+      <a href="http://vlab.co.in/broad-area-computer-science-and-engineering" target="_blank" rel="noopener noreferrer">Computer Science and Engineering</a>
+      <span class="crumb-sep">&rsaquo;</span>
+      <a href="index.html" class="underline-crumb">Operating Systems Virtual Laboratory</a>
+      <span class="crumb-sep">&rsaquo;</span>
+      <a href="index.html">Experiments</a>
+    </div>
+
+    <div class="vlabs-body-row">
+      <aside class="sidebar" aria-label="Experiment Navigation">
+        <nav class="nav-menu">
+          <a href="index.html">Aim</a>
+          <a href="theory.html" class="current-item">Theory</a>
+          <a href="pretest.html">Pretest</a>
+          <a href="procedure.html">Procedure</a>
+          <a href="simulation.html">Simulation</a>
+          <a href="posttest.html">Posttest</a>
+          <a href="references.html">References</a>
+          <a href="contributors.html">Contributors</a>
+          <a href="feedback.html">Feedback</a>
+        </nav>
+      </aside>
+
+      <section class="vlabs-page-content markdown-body">
+        <div class="exp-title-header">
+          <h1>Virtual Memory and Page Replacement</h1>
+        </div>
+
+        <!-- 3.1 -->
+        <h2 class="section-heading">3.1 Introduction to Virtual Memory</h2>
+        <p>
+          <strong>Virtual Memory</strong> is a memory-management technique used by modern operating systems to separate a program's <strong>logical (virtual) address space</strong> from the computer's limited <strong>physical main memory (RAM)</strong>. It allows a program to execute even when only part of its code and data currently resides in RAM, giving every process the illusion of having a large, private, contiguous memory block.
+        </p>
+        <p>
+          Programs do not need all of their instructions and variables in RAM at once because of the <strong>Principle of Locality of Reference</strong>—CPU accesses tend to cluster around a small active region (the <strong>working set</strong>) over short intervals. Active pages stay in fast physical RAM while inactive pages wait on secondary storage (swap / backing store).
+        </p>
+        <ul>
+          <li><strong>Larger Program Execution:</strong> Programs larger than installed physical RAM can execute cleanly without manual programmer overlays.</li>
+          <li><strong>Process Isolation &amp; Protection:</strong> Each process uses its own <strong>Page Table</strong>, preventing one program from corrupting another process's memory.</li>
+          <li><strong>Higher Multiprogramming:</strong> Because each process holds only its active pages in RAM, more concurrent processes remain runnable, raising CPU utilization.</li>
+        </ul>
+
+        <!-- 3.2 -->
+        <h2 class="section-heading">3.2 Paging, Pages, Frames &amp; Address Translation</h2>
+        <p>
+          In a paged virtual memory system, a program's logical address space is divided into equal fixed-size blocks called <strong>Pages</strong>, and physical RAM is divided into equal-size slots called <strong>Page Frames</strong> (typically \(4\text{ KB}\)). Because pages and frames have identical power-of-two sizes (\(2^d\text{ bytes}\)), any virtual page can occupy any free physical frame without external fragmentation.
+        </p>
+        <p>
+          When the CPU generates a virtual address, the hardware <strong>Memory Management Unit (MMU)</strong> splits it into two parts: an upper <strong>Virtual Page Number (VPN)</strong> and a lower <strong>Page Offset (\(d\))</strong>. To avoid reading the <strong>Page Table</strong> in RAM on every memory instruction, CPUs first consult a fast associative hardware cache called the <strong>Translation Lookaside Buffer (TLB)</strong>.
+        </p>
+
+        <div class="equation-box">
+          <strong>Address-Split &amp; Page Table Sizing Formulas:</strong><br>
+          &bull; <strong>Virtual Address Width:</strong> Logical Space \(= \mathbf{2^m}\text{ bytes} \implies \text{Address Width} = \mathbf{m\text{ bits}}\)<br>
+          &bull; <strong>Page Offset Bits (\(d\)):</strong> Page Size \((P) = \mathbf{2^d}\text{ bytes} \implies \mathbf{d = \log_2(P)}\) lower bits (unchanged during translation)<br>
+          &bull; <strong>Virtual Page Number (VPN):</strong> \(\mathbf{p = m - d}\) upper bits \(\implies \text{Total Virtual Pages} = \mathbf{2^p}\)<br>
+          &bull; <strong>Physical Frame Number (PFN):</strong> Physical RAM \((M) = \mathbf{2^k}\text{ bytes} \implies \mathbf{f = k - d}\) upper bits \((\text{Total Frames} = \mathbf{2^f})\)<br>
+          &bull; <strong>Single-Level Page Table Size:</strong> \(\mathbf{2^p \times \text{PTE Size}}\)
+        </div>
+
+        <div class="theory-diagram-card">
+          <svg viewBox="0 0 860 225" width="760" height="200" role="img" aria-label="Virtual to Physical Address Translation Diagram">
+            <defs>
+              <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2b7bba"/>
+              </marker>
+              <marker id="arrowOrange" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#F47721"/>
+              </marker>
+              <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#1e8743"/>
+              </marker>
+            </defs>
+            <g font-family="Inter, sans-serif" font-size="12" text-anchor="middle">
+              <!-- Virtual Address -->
+              <rect x="18" y="72" width="170" height="64" rx="6" fill="#f0f8fd" stroke="#2b7bba" stroke-width="2"/>
+              <text x="103" y="94" font-weight="bold" fill="#1d3557">CPU Virtual Address</text>
+              <rect x="28" y="104" width="84" height="23" rx="4" fill="#dbeafe" stroke="#2b7bba"/>
+              <text x="70" y="120" font-weight="bold" fill="#1e3a8a">VPN (p bits)</text>
+              <rect x="116" y="104" width="62" height="23" rx="4" fill="#f1f5f9" stroke="#64748b"/>
+              <text x="147" y="120" font-weight="bold" fill="#334155">d (Offset)</text>
+
+              <!-- Branches -->
+              <path d="M 188 108 L 248 108 L 248 54 L 285 54" fill="none" stroke="#2b7bba" stroke-width="2" marker-end="url(#arrowBlue)"/>
+              <text x="235" y="45" font-weight="bold" fill="#1d3557">1. Check TLB</text>
+              <path d="M 188 113 L 248 113 L 248 162 L 285 162" fill="none" stroke="#F47721" stroke-width="2" marker-end="url(#arrowOrange)"/>
+              <text x="228" y="180" font-weight="bold" fill="#F47721">TLB Miss</text>
+
+              <!-- TLB -->
+              <rect x="290" y="22" width="185" height="64" rx="6" fill="#edf9f0" stroke="#1e8743" stroke-width="2"/>
+              <text x="382" y="46" font-weight="bold" fill="#155724">TLB Hardware Cache</text>
+              <text x="382" y="64" fill="#166534">Fast Mapping: VPN &rarr; PFN</text>
+              <text x="382" y="79" font-size="11" font-weight="bold" fill="#1e8743">(Hit completes in ~1 cycle)</text>
+
+              <!-- Page Table -->
+              <rect x="290" y="128" width="185" height="70" rx="6" fill="#fffaf3" stroke="#F47721" stroke-width="2"/>
+              <text x="382" y="150" font-weight="bold" fill="#9a3412">Page Table (in RAM)</text>
+              <text x="382" y="169" fill="#1e293b">PTE: [ Valid | R | D | PFN ]</text>
+              <text x="382" y="187" font-size="11" font-weight="bold" fill="#c92a2a">Valid = 0 &rArr; Page Fault Trap</text>
+
+              <!-- To Physical Address -->
+              <path d="M 475 54 L 548 54 L 548 92 L 585 92" fill="none" stroke="#1e8743" stroke-width="2" marker-end="url(#arrowGreen)"/>
+              <text x="515" y="45" font-weight="bold" fill="#1e8743">TLB Hit</text>
+              <path d="M 475 162 L 548 162 L 548 118 L 585 118" fill="none" stroke="#F47721" stroke-width="2" marker-end="url(#arrowOrange)"/>
+              <text x="510" y="180" font-weight="bold" fill="#9a3412">Valid = 1</text>
+
+              <!-- Physical Address -->
+              <rect x="590" y="72" width="168" height="64" rx="6" fill="#edf9f0" stroke="#1e8743" stroke-width="2"/>
+              <text x="674" y="94" font-weight="bold" fill="#155724">Physical Address</text>
+              <rect x="598" y="104" width="80" height="23" rx="4" fill="#dcfce7" stroke="#1e8743"/>
+              <text x="638" y="119" font-size="11" font-weight="bold" fill="#14532d">PFN (f bits)</text>
+              <rect x="682" y="104" width="66" height="23" rx="4" fill="#f1f5f9" stroke="#64748b"/>
+              <text x="715" y="119" font-size="11" font-weight="bold" fill="#334155">d (Offset)</text>
+
+              <!-- Main RAM -->
+              <path d="M 758 104 L 786 104" fill="none" stroke="#1e8743" stroke-width="2.4" marker-end="url(#arrowGreen)"/>
+              <rect x="790" y="72" width="58" height="64" rx="6" fill="#1d3557"/>
+              <text x="819" y="101" font-weight="bold" fill="#ffffff">Main</text>
+              <text x="819" y="119" font-weight="bold" fill="#ffffff">RAM</text>
+
+              <!-- Direct offset bypass -->
+              <path d="M 147 127 L 147 210 L 717 210 L 717 131" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrowBlue)"/>
+              <text x="432" y="222" font-size="11" fill="#475569">Offset bits (d) copy directly without translation to locate byte inside physical frame</text>
+            </g>
+          </svg>
+          <div class="theory-diagram-caption">Figure 1: Hardware Virtual-to-Physical Address Translation via TLB and Page Table.</div>
+          <p class="theory-diagram-explain">
+            <strong>Explanation:</strong> Only the upper <strong>VPN</strong> bits are translated into a <strong>Physical Frame Number (PFN)</strong>. If the TLB misses, the MMU reads the Page Table Entry (PTE) in RAM: when <strong>Valid = 1</strong>, PFN and offset combine to read physical RAM; when <strong>Valid = 0</strong>, the CPU raises a <strong>Page Fault</strong> trap to the OS kernel.
+          </p>
+        </div>
+
+        <h3 class="sub-heading">Worked Example: Address Breakdown &amp; Page Table Sizing</h3>
+        <div class="worked-example-box">
+          <p style="margin-bottom:8px;">
+            <strong>Given:</strong> Virtual Address \(= \mathbf{32\text{ bits}}\) (\(m = 32\)), <strong>Page Size</strong> \(= \mathbf{4\text{ KB}}\), <strong>Physical RAM</strong> \(= \mathbf{512\text{ MB}}\), and <strong>PTE Size</strong> \(= \mathbf{4\text{ Bytes}}\).
+          </p>
+          <ul class="worked-step-list">
+            <li><strong>1. Page Offset Bits (\(d\)):</strong> \(\; P = 4\text{ KB} = 4096\text{ B} = 2^{12}\text{ B} \implies \mathbf{d = 12\text{ offset bits}}\)</li>
+            <li><strong>2. Virtual Page Number (\(p\)):</strong> \(\; p = 32 - 12 = 20\text{ bits} \implies \mathbf{2^{20} = 1{,}048{,}576\text{ virtual pages}}\)</li>
+            <li><strong>3. Physical Frames (\(f\)):</strong> \(\; 512\text{ MB} = 2^{29}\text{ B} \implies f = 29 - 12 = 17\text{ bits} \ (\mathbf{2^{17} = 131{,}072\text{ frames}})\)</li>
+            <li><strong>4. Single-Level Page Table Size:</strong> \(\; 2^{20}\text{ entries} \times 4\text{ Bytes} = \mathbf{4\text{ MB per process}}\)</li>
+          </ul>
+        </div>
+
+        <h3 class="sub-heading">Important Fields Inside a Page Table Entry (PTE)</h3>
+        <div class="vl-table-wrap">
+          <table class="vl-table text-left-cells">
+            <thead>
+              <tr><th>PTE Field</th><th>Controlled By</th><th>Function in Virtual Memory &amp; Replacement</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Frame Number (PFN)</strong></td><td>OS Kernel</td><td>Stores physical RAM frame index when valid, or disk swap block location when paged out.</td></tr>
+              <tr><td><strong>Valid / Present Bit (V)</strong></td><td>OS Kernel</td><td><code class="vl-code">V = 1</code> means page is in RAM (<strong>Page Hit</strong>); <code class="vl-code">V = 0</code> triggers a <strong>Page Fault</strong> trap.</td></tr>
+              <tr><td><strong>Reference Bit (R)</strong></td><td>Hardware sets 1; OS clears 0</td><td>Set automatically on every read/write; inspected by <strong>Second Chance</strong> and <strong>Clock</strong> algorithms.</td></tr>
+              <tr><td><strong>Dirty / Modified Bit (D)</strong></td><td>Hardware sets on write</td><td><code class="vl-code">D = 0</code> means clean (evict at zero disk cost); <code class="vl-code">D = 1</code> requires write-back to swap first.</td></tr>
+              <tr><td><strong>Protection Bits (R/W/X)</strong></td><td>OS Kernel</td><td>Enforces read-only code and prevents unauthorized memory writes or code execution.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3.3 -->
+        <h2 class="section-heading">3.3 Demand Paging &amp; Page Fault Handling (Step by Step)</h2>
+        <p>
+          Under <strong>Demand Paging</strong>, pages are loaded from disk into RAM only when referenced (lazy loading). Whenever a requested page is missing (<code class="vl-code">Valid = 0</code>), the operating system executes the following sequence cleanly:
+        </p>
+        <ol>
+          <li><strong>Step 1 — CPU requests a virtual page:</strong> The running instruction references logical address <code class="vl-code">(VPN, Offset)</code>.</li>
+          <li><strong>Step 2 — MMU checks Valid bit:</strong> Hardware inspects the TLB or Page Table. If <code class="vl-code">Valid = 1</code>, it sets <code class="vl-code">R = 1</code> and completes a fast <strong>Page Hit</strong>.</li>
+          <li><strong>Step 3 — Page Fault trap raised:</strong> When <code class="vl-code">Valid = 0</code>, hardware traps to the OS kernel and saves the interrupted process registers and Program Counter.</li>
+          <li><strong>Step 4 — Check for a free frame:</strong> The OS inspects its free-frame list. If a free frame exists, it skips eviction and loads directly (<strong>cold-start fault, 0 replacements</strong>).</li>
+          <li><strong>Step 5 — Run replacement policy (if RAM is full):</strong> The OS executes <strong>FIFO, LRU, Optimal, Second Chance, or Clock</strong> to pick a <strong>Victim Page</strong>.</li>
+          <li><strong>Step 6 — Swap out victim (if Dirty = 1) &amp; load page:</strong> Dirty victims are written back to disk; clean victims (<code class="vl-code">D = 0</code>) are overwritten directly as DMA loads the needed page.</li>
+          <li><strong>Step 7 — Update Page Table &amp; restart instruction:</strong> The OS sets <code class="vl-code">Valid = 1</code>, <code class="vl-code">R = 1</code>, <code class="vl-code">D = 0</code>, invalidates the victim's PTE, and restarts the trapped instruction cleanly.</li>
+        </ol>
+
+        <div class="theory-diagram-card">
+          <svg viewBox="0 0 840 285" width="760" height="258" role="img" aria-label="Operating System Page Fault Handling Flowchart">
+            <g font-family="Inter, sans-serif" font-size="11.5" text-anchor="middle">
+              <!-- Top row: CPU Request -> Page Table Check -->
+              <rect x="20" y="25" width="145" height="50" rx="6" fill="#f0f8fd" stroke="#2b7bba" stroke-width="2"/>
+              <text x="92" y="46" font-weight="bold" fill="#1d3557">1. CPU Memory</text>
+              <text x="92" y="62" fill="#334155">Reference (VPN)</text>
+
+              <line x1="165" y1="50" x2="212" y2="50" stroke="#2b7bba" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+              <rect x="216" y="20" width="165" height="60" rx="6" fill="#fffaf3" stroke="#F47721" stroke-width="2"/>
+              <text x="298" y="43" font-weight="bold" fill="#9a3412">2. Check Page Table</text>
+              <text x="298" y="61" fill="#1e293b">Is Valid Bit (V) = 1?</text>
+
+              <!-- YES Branch -> Page Hit (Top Right) -->
+              <line x1="381" y1="50" x2="460" y2="50" stroke="#1e8743" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+              <text x="420" y="41" font-weight="bold" fill="#1e8743">YES (V = 1)</text>
+
+              <rect x="465" y="20" width="190" height="60" rx="6" fill="#edf9f0" stroke="#1e8743" stroke-width="2"/>
+              <text x="560" y="42" font-weight="bold" fill="#155724">PAGE HIT (Fast Path)</text>
+              <text x="560" y="59" fill="#166534">Set R = 1 &bull; Access RAM directly</text>
+              <text x="560" y="73" font-size="10.5" font-weight="bold" fill="#1e8743">(0 Disk I/O, 0 Replacements)</text>
+
+              <!-- NO Branch -> Trap to OS -->
+              <line x1="298" y1="80" x2="298" y2="122" stroke="#c92a2a" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+              <text x="342" y="106" font-weight="bold" fill="#c92a2a">NO (V = 0: Trap)</text>
+
+              <rect x="200" y="126" width="196" height="54" rx="6" fill="#fdeeee" stroke="#c92a2a" stroke-width="2"/>
+              <text x="298" y="148" font-weight="bold" fill="#721c24">3. Free Frame Available?</text>
+              <text x="298" y="165" fill="#7f1d1d">Check OS Free-Frame List</text>
+
+              <!-- YES Free Frame -> Load Directly -->
+              <line x1="200" y1="153" x2="148" y2="153" stroke="#1e8743" stroke-width="2" marker-end="url(#arrowGreen)"/>
+              <text x="174" y="144" font-size="11" font-weight="bold" fill="#1e8743">YES</text>
+
+              <rect x="18" y="126" width="126" height="54" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+              <text x="81" y="148" font-weight="bold" fill="#14532d">Cold-Start Fill</text>
+              <text x="81" y="165" font-size="10.5" fill="#166534">0 Victim Evictions</text>
+
+              <path d="M 81 180 L 81 238 L 426 238" fill="none" stroke="#1e8743" stroke-width="2" marker-end="url(#arrowGreen)"/>
+
+              <!-- NO Free Frame -> Replacement -->
+              <line x1="396" y1="153" x2="460" y2="153" stroke="#F47721" stroke-width="2" marker-end="url(#arrowOrange)"/>
+              <text x="428" y="144" font-size="11" font-weight="bold" fill="#9a3412">NO (Full)</text>
+
+              <rect x="464" y="122" width="180" height="62" rx="6" fill="#fff4eb" stroke="#F47721" stroke-width="2"/>
+              <text x="554" y="142" font-weight="bold" fill="#9a3412">4. Run Replacement Policy</text>
+              <text x="554" y="159" fill="#7c2d12">Select Victim Frame</text>
+              <text x="554" y="175" font-size="10.5" fill="#9a3412">(FIFO / LRU / Opt / SC / Clock)</text>
+
+              <line x1="644" y1="153" x2="684" y2="153" stroke="#F47721" stroke-width="2" marker-end="url(#arrowOrange)"/>
+
+              <rect x="688" y="122" width="136" height="62" rx="6" fill="#fafcfe" stroke="#2b7bba" stroke-width="1.8"/>
+              <text x="756" y="142" font-weight="bold" fill="#1d3557">5. Dirty Bit (D)?</text>
+              <text x="756" y="158" font-size="10.5" fill="#334155">D=1: Write to Swap</text>
+              <text x="756" y="173" font-size="10.5" fill="#1e8743">D=0: Discard Free</text>
+
+              <!-- Load Page & Restart -->
+              <path d="M 756 184 L 756 238 L 702 238" fill="none" stroke="#2b7bba" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+              <rect x="430" y="206" width="268" height="64" rx="6" fill="#f0f8fd" stroke="#2b7bba" stroke-width="2"/>
+              <text x="564" y="226" font-weight="bold" fill="#1d3557">6. Load Page &amp; Update PTE</text>
+              <text x="564" y="244" font-size="11" fill="#334155">Set V = 1, R = 1, D = 0</text>
+              <text x="564" y="260" font-size="11" font-weight="bold" fill="#155724">Restart CPU Instruction</text>
+            </g>
+          </svg>
+          <div class="theory-diagram-caption">Figure 2: Hardware and Operating System Decision Flowchart for Page Hits and Page Faults.</div>
+          <p class="theory-diagram-explain">
+            <strong>Explanation:</strong> A <strong>Page Hit</strong> (<code class="vl-code">V = 1</code>) finishes in hardware without OS intervention. A <strong>Page Fault</strong> (<code class="vl-code">V = 0</code>) traps to the kernel: initial faults into empty frames perform <strong>0 evictions</strong>, whereas full-memory faults run the replacement algorithm, flush modified (<code class="vl-code">D = 1</code>) victims, load the target page, update the Page Table, and restart the interrupted instruction.
+          </p>
+        </div>
+
+        <p>
+          <strong>Distinguishing Page Faults from Victim Replacements:</strong> Every access to a non-resident page (<code class="vl-code">V = 0</code>) is counted as a <strong>Page Fault</strong>. Only when all physical frames are already occupied does a page fault also trigger a <strong>Victim Replacement</strong>.
+        </p>
+
+        <h3 class="sub-heading">Effective Access Time (EAT) &amp; Why Page Fault Rate Matters</h3>
+        <div class="equation-box">
+          $$\mathbf{\text{EAT} = (1 - p) \times ma + p \times S_{\text{pf}}}$$
+          <div>
+            where \(\mathbf{ma}\) = RAM access time (\(\text{ns}\)), \(\mathbf{p}\) = page fault probability (\(0 \le p \le 1\)), and \(\mathbf{S_{\text{pf}}}\) = average page-fault service time (\(\text{ms}\)).
+          </div>
+        </div>
+        <div class="worked-example-box">
+          <p style="margin-bottom:8px;">
+            <strong>Given:</strong> RAM access time \(ma = 100\text{ ns}\) and Page-Fault Service Time \(S_{\text{pf}} = 8\text{ ms} = 8{,}000{,}000\text{ ns}\). Suppose only <strong>1 in 1,000</strong> memory accesses faults (\(p = 0.001\)):
+          </p>
+          <ul class="worked-step-list">
+            <li>\(\text{EAT} = (1 - 0.001) \times 100\text{ ns} + 0.001 \times 8{,}000{,}000\text{ ns}\)</li>
+            <li>\(\text{EAT} = 99.9\text{ ns} + 8{,}000\text{ ns} = \mathbf{8{,}099.9\text{ ns}}\) &nbsp;(\(\approx \mathbf{81\times}\) slower than normal RAM speed)</li>
+          </ul>
+        </div>
+        <p>
+          Because secondary storage latency is tens of thousands of times slower than RAM, minimizing the page fault probability \(p\) through an effective <strong>Page Replacement Algorithm</strong> directly dominates system performance.
+        </p>
+
+        <!-- 3.4 -->
+        <h2 class="section-heading">3.4 Essential Terminology</h2>
+        <div class="vl-table-wrap">
+          <table class="vl-table text-left-cells">
+            <thead>
+              <tr><th>Term</th><th>Definition</th><th>Illustrative Example</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Page</strong></td><td>Fixed-size block of virtual address space belonging to a process.</td><td>Program split into 4 KB blocks <code class="vl-code">P0, P1, P2, P3</code>.</td></tr>
+              <tr><td><strong>Frame</strong></td><td>Fixed-size slot in physical RAM holding one virtual page at a time.</td><td>3-frame RAM holding <code class="vl-code">[F1: P7, F2: P0, F3: Free]</code>.</td></tr>
+              <tr><td><strong>Reference String</strong></td><td>Chronological sequence of virtual page numbers requested by the CPU.</td><td><code class="vl-code">7, 0, 1, 2, 0, 3, 0, 4</code></td></tr>
+              <tr><td><strong>Page Hit</strong></td><td>Requested page is already present in RAM (\(V = 1\)); zero disk I/O needed.</td><td>Request <code class="vl-code">0</code> when RAM holds <code class="vl-code">[7, 0, 1]</code> &rarr; <strong>Hit</strong>.</td></tr>
+              <tr><td><strong>Page Fault</strong></td><td>Requested page is absent (\(V = 0\)); traps to OS to fetch from disk.</td><td>Request <code class="vl-code">2</code> when RAM holds <code class="vl-code">[7, 0, 1]</code> &rarr; <strong>Fault</strong>.</td></tr>
+              <tr><td><strong>Victim Page</strong></td><td>Resident page selected for eviction when all physical frames are occupied.</td><td>Evict oldest Page <code class="vl-code">7</code> to load Page <code class="vl-code">2</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3.5 -->
+        <h2 class="section-heading">3.5 FIFO (First In First Out) Page Replacement</h2>
+        <p>
+          <strong>FIFO</strong> is the simplest page replacement policy. It treats occupied physical frames like a queue: the page that entered physical memory <strong>earliest</strong> is selected as the victim whenever RAM is full and replacement is required.
+        </p>
+        <ol>
+          <li>Maintain an arrival-order queue from <strong>Oldest (head)</strong> to <strong>Newest (tail)</strong>.</li>
+          <li>On a <strong>Page Hit</strong>, serve directly from RAM and <strong>do not change</strong> queue arrival order.</li>
+          <li>On a <strong>Page Fault with a free frame</strong>, load the page into the free slot and append it to the tail.</li>
+          <li>On a <strong>Full-Frame Fault</strong>, evict the head page, insert the incoming page into that frame, and place it at the queue tail.</li>
+        </ol>
+        <div class="worked-example-box">
+          <div class="mono-block">Reference String: 7, 0, 1, 2, 0, 3   (Physical Frames = 3)
+
+Step 1 (Ref 7): [ 7, -, - ]  -&gt; Fault (Cold Fill)   | Queue: [7]
+Step 2 (Ref 0): [ 7, 0, - ]  -&gt; Fault (Cold Fill)   | Queue: [7, 0]
+Step 3 (Ref 1): [ 7, 0, 1 ]  -&gt; Fault (Cold Fill)   | Queue: [7, 0, 1]
+Step 4 (Ref 2): [ 2, 0, 1 ]  -&gt; Fault (Victim = 7)  | 7 was oldest -&gt; Queue: [0, 1, 2]
+Step 5 (Ref 0): [ 2, 0, 1 ]  -&gt; Page Hit            | Queue UNCHANGED: [0, 1, 2]
+Step 6 (Ref 3): [ 2, 3, 1 ]  -&gt; Fault (Victim = 0)  | 0 is head -&gt; Queue: [1, 2, 3]</div>
+        </div>
+        <p>
+          <strong>Limitation:</strong> Because FIFO ignores recency of use, it can evict heavily accessed pages simply because they arrived early (for instance, evicting Page <code class="vl-code">0</code> at Step 6 even though it was just referenced at Step 5). FIFO is also susceptible to <strong>Belady's Anomaly</strong>.
+        </p>
+
+        <!-- 3.6 -->
+        <h2 class="section-heading">3.6 LRU (Least Recently Used) Page Replacement</h2>
+        <p>
+          <strong>LRU</strong> improves upon FIFO by exploiting <strong>Temporal Locality</strong>: pages referenced recently are likely to be used again soon, whereas a page unused for a long period is less likely to be needed immediately. When frames are full, LRU evicts the resident page with the <strong>oldest last-referenced time</strong>.
+        </p>
+        <ol>
+          <li>Record a last-used step timestamp (or maintain a recency stack ranked <strong>MRU &rarr; LRU</strong>) for every frame.</li>
+          <li>Crucially, on every <strong>Page Hit</strong> as well as every load, promote the accessed page to the <strong>Most Recently Used (MRU)</strong> position.</li>
+          <li>On a <strong>Full-Frame Fault</strong>, select the frame with the smallest last-used timestamp (the <strong>LRU tail</strong>) as the victim.</li>
+        </ol>
+        <div class="worked-example-box">
+          <div class="mono-block">Reference String: 7, 0, 1, 2, 0, 3   (Physical Frames = 3)
+
+Step 1 (Ref 7): [ 7, -, - ]  -&gt; Fault (Cold Fill)   | MRU-&gt;LRU: [7]
+Step 2 (Ref 0): [ 7, 0, - ]  -&gt; Fault (Cold Fill)   | MRU-&gt;LRU: [0, 7]
+Step 3 (Ref 1): [ 7, 0, 1 ]  -&gt; Fault (Cold Fill)   | MRU-&gt;LRU: [1, 0, 7]
+Step 4 (Ref 2): [ 2, 0, 1 ]  -&gt; Fault (Victim = 7)  | 7 was LRU (Step 1) -&gt; [2, 1, 0]
+Step 5 (Ref 0): [ 2, 0, 1 ]  -&gt; Page Hit            | 0 promoted to MRU! -&gt; [0, 2, 1]
+Step 6 (Ref 3): [ 2, 0, 3 ]  -&gt; Fault (Victim = 1)  | 1 is LRU (Step 3) -&gt; [3, 0, 2]</div>
+        </div>
+        <p>
+          <strong>Hardware Cost Trade-Off:</strong> True LRU requires updating timestamps or linked lists on <em>every single memory access</em>, which slows hardware unless approximated with Reference Bits. However, LRU is a <strong>Stack Algorithm</strong> and never suffers Belady's Anomaly.
+        </p>
+
+        <!-- 3.7 -->
+        <h2 class="section-heading">3.7 Optimal Page Replacement (Belady MIN)</h2>
+        <p>
+          <strong>Optimal Page Replacement</strong> serves as the theoretical benchmark algorithm. When memory is full and a fault occurs, it inspects the remaining future reference string and replaces whichever resident page will <strong>not be referenced for the longest time in the future</strong> (or will never be referenced again).
+        </p>
+        <div class="worked-example-box">
+          <div class="mono-block">Frames = [ 7, 0, 1 ],  Incoming Page = 2,  Future String: 0, 3, 0, 4, 2, 3, 0, 3, 2, 1
+
+Next occurrence scan for resident pages:
+  &bull; Page 0 -&gt; next used at +1 step  (keep in RAM!)
+  &bull; Page 1 -&gt; next used at +10 steps
+  &bull; Page 7 -&gt; never used again (&infin;)
+=&gt; Victim Selected = Page 7 (farthest future distance)</div>
+        </div>
+        <p>
+          <strong>Practicality Note:</strong> Because general-purpose operating systems cannot know exact future branches or user inputs ahead of time, Optimal cannot be implemented directly in real kernels—it is used exclusively as a <strong>lower-bound yardstick</strong> to evaluate practical algorithms.
+        </p>
+
+        <!-- 3.8 -->
+        <h2 class="section-heading">3.8 Second Chance &amp; Clock Algorithms</h2>
+        <p>
+          Both <strong>Second Chance</strong> and <strong>Clock</strong> approximate LRU cleanly using a single 1-bit hardware <strong>Reference Flag (<code class="vl-code">R</code>)</strong> inside each Page Table Entry, sparing actively used pages from blind FIFO eviction:
+        </p>
+        <ul>
+          <li>Whenever a page is first loaded or accessed on a <strong>Page Hit</strong>, hardware sets <code class="vl-code">R &larr; 1</code>.</li>
+          <li>When eviction is needed, the oldest candidate is inspected: if <code class="vl-code">R = 1</code>, the algorithm clears <code class="vl-code">R &larr; 0</code> and grants that page a <strong>second chance</strong>; only a page encountered with <code class="vl-code">R = 0</code> is evicted.</li>
+        </ul>
+
+        <div class="theory-diagram-card">
+          <svg viewBox="0 0 780 215" width="720" height="200" role="img" aria-label="Second Chance Queue vs Circular Clock Ring Diagram">
+            <g font-family="Inter, sans-serif" font-size="12" text-anchor="middle">
+              <!-- Left: Second Chance Queue -->
+              <rect x="18" y="14" width="350" height="186" rx="8" fill="#f8fbfe" stroke="#cbd5e1"/>
+              <text x="193" y="38" font-size="13.5" font-weight="bold" fill="#1d3557">Second Chance (Linear FIFO Queue)</text>
+
+              <rect x="42" y="66" width="84" height="48" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+              <text x="84" y="86" font-weight="bold" fill="#713f12">Head: P7</text>
+              <text x="84" y="103" font-weight="bold" fill="#9a3412">R = 1 &rarr; 0</text>
+
+              <line x1="126" y1="90" x2="152" y2="90" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+
+              <rect x="155" y="66" width="84" height="48" rx="6" fill="#ffffff" stroke="#2b7bba" stroke-width="1.8"/>
+              <text x="197" y="86" font-weight="bold" fill="#1d3557">Page 0</text>
+              <text x="197" y="103" fill="#1e8743" font-weight="bold">R = 1</text>
+
+              <line x1="239" y1="90" x2="265" y2="90" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+
+              <rect x="268" y="66" width="84" height="48" rx="6" fill="#ffffff" stroke="#2b7bba" stroke-width="1.8"/>
+              <text x="310" y="86" font-weight="bold" fill="#1d3557">Page 1</text>
+              <text x="310" y="103" fill="#1e8743" font-weight="bold">R = 1</text>
+
+              <path d="M 84 116 L 84 148 L 310 148 L 310 120" fill="none" stroke="#F47721" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrowOrange)"/>
+              <text x="197" y="166" font-size="11.5" font-weight="bold" fill="#9a3412">Spared head (R=1) shifts to Tail with R=0</text>
+              <text x="193" y="185" font-size="11" fill="#475569">Physical node movement needed in queue</text>
+
+              <!-- Right: Clock Ring -->
+              <rect x="405" y="14" width="355" height="186" rx="8" fill="#f8fbfe" stroke="#cbd5e1"/>
+              <text x="582" y="38" font-size="13.5" font-weight="bold" fill="#1d3557">Clock (Circular Frames + Hand Pointer)</text>
+
+              <circle cx="582" cy="115" r="52" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4,3"/>
+              <!-- Hand pointing to F2 (right) -->
+              <line x1="582" y1="115" x2="618" y2="115" stroke="#F47721" stroke-width="3" marker-end="url(#arrowOrange)"/>
+              <circle cx="582" cy="115" r="7" fill="#2b7bba"/>
+
+              <circle cx="582" cy="63" r="22" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+              <text x="582" y="61" font-size="11" font-weight="bold" fill="#1d3557">F1: P7</text>
+              <text x="582" y="74" font-size="10.5" font-weight="bold" fill="#4c1d95">R = 0</text>
+
+              <circle cx="634" cy="115" r="22" fill="#fef9c3" stroke="#ca8a04" stroke-width="2.2"/>
+              <text x="634" y="113" font-size="11" font-weight="bold" fill="#713f12">F2: P0</text>
+              <text x="634" y="126" font-size="10.5" font-weight="bold" fill="#9a3412">Hand</text>
+
+              <circle cx="530" cy="115" r="22" fill="#ffffff" stroke="#2b7bba" stroke-width="1.8"/>
+              <text x="530" y="113" font-size="11" font-weight="bold" fill="#1d3557">F3: P1</text>
+              <text x="530" y="126" font-size="10.5" font-weight="bold" fill="#1e8743">R = 1</text>
+
+              <text x="582" y="185" font-size="11" fill="#475569">Identical decisions via O(1) pointer advance clockwise</text>
+            </g>
+          </svg>
+          <div class="theory-diagram-caption">Figure 3: Architectural Relationship Between Second Chance (Queue) and Clock (Circular Ring).</div>
+          <p class="theory-diagram-explain">
+            <strong>Explanation:</strong> Both algorithms implement the <strong>exact same replacement policy</strong> (FIFO with Reference Bits) and pick identical victims at every step. Whereas Second Chance physically moves \(R = 1\) items from queue head to tail, Clock keeps all frames fixed in a circular ring and simply clears \(R \leftarrow 0\) while advancing \(\mathbf{\text{hand} = (\text{hand} + 1) \bmod F}\).
+          </p>
+        </div>
+
+        <!-- 3.9 -->
+        <h2 class="section-heading">3.9 Comparative Analysis of Page Replacement Algorithms and Belady's Anomaly</h2>
+        <p>
+          In demand-paged virtual memory, the total number of page faults \(F(m)\) depends heavily on two factors: the <strong>number of physical memory frames (\(m\))</strong> allocated to a process and the <strong>victim-selection policy</strong>.
+        </p>
+
+        <h3 class="sub-heading">1. Relationship Between Physical Frames and Page Faults</h3>
+        <p>
+          Allocating more physical frames generally <strong>reduces page faults</strong> because a larger portion of the process's active <strong>Working Set</strong> can remain resident in RAM simultaneously. As \(m\) increases, capacity misses decline sharply until \(m\) reaches the number of distinct active pages in the workload, beyond which only compulsory (cold-start) faults remain.
+        </p>
+
+        <h3 class="sub-heading">2. Belady's Anomaly in FIFO &amp; Cause</h3>
+        <p>
+          Intuitively, adding physical RAM should never worsen performance. However, Laszlo Belady (1966) proved that under <strong>FIFO</strong> replacement, increasing the number of frames from \(m\) to \(m + 1\) can paradoxically <strong>increase</strong> total page faults for certain access patterns—a phenomenon called <strong>Belady's Anomaly</strong>:
+        </p>
+        <div class="equation-box">
+          $$\mathbf{F_{\text{FIFO}}(m + 1) &gt; F_{\text{FIFO}}(m)} \quad \text{(Paradoxical Fault Increase)}$$
+          <strong>Root Cause:</strong> FIFO evicts purely by <strong>arrival timestamp</strong> rather than frequency or recency of use. Changing \(m \rightarrow m + 1\) shifts which older page happens to sit at the queue head when a critical miss arrives, allowing the larger memory configuration to evict a heavily reused page just before it is needed again while the smaller memory configuration accidentally kept it resident.
+        </div>
+
+        <div class="worked-example-box">
+          <p style="margin-bottom:8px;">
+            <strong>Standard Reference String Demonstrating Belady's Anomaly:</strong> <code class="vl-code">1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5</code> (\(N = 12\) references)
+          </p>
+          <ul class="worked-step-list">
+            <li><strong>FIFO with \(\mathbf{3}\) Frames:</strong> Produces \(\mathbf{9}\) <strong>Page Faults</strong> (and \(3\) hits).</li>
+            <li><strong>FIFO with \(\mathbf{4}\) Frames:</strong> Produces \(\mathbf{10}\) <strong>Page Faults</strong> (and \(2\) hits) &mdash; adding \(1\) physical frame <strong>increases</strong> faults by \(\Delta F = +1\).</li>
+            <li><strong>LRU (\(3 \rightarrow 4\) Frames):</strong> Drops strictly from \(\mathbf{10}\) faults to \(\mathbf{8}\) faults (\(-2\) faults).</li>
+            <li><strong>Optimal (\(3 \rightarrow 4\) Frames):</strong> Drops cleanly from \(\mathbf{7}\) faults (theoretical minimum) to \(\mathbf{6}\) faults (\(-1\) fault).</li>
+          </ul>
+        </div>
+
+        <h3 class="sub-heading">3. Stack Algorithms &amp; Why LRU / Optimal Avoid Belady's Anomaly</h3>
+        <p>
+          A page replacement policy is classified as a <strong>Stack Algorithm</strong> if, for any reference string and at every step \(t\), the set of pages resident in an \(m\)-frame memory \(C(m, t)\) is always a subset of the pages resident in an \((m + 1)\)-frame memory \(C(m + 1, t)\):
+        </p>
+        <div class="equation-box">
+          <strong>Stack Inclusion Property:</strong>
+          $$\mathbf{C(m, t) \subseteq C(m + 1, t)} \quad \forall\, t \ge 1 \;\implies\; \mathbf{F(m + 1) \le F(m)}$$
+          &bull; <strong>Why LRU Never Suffers Belady's Anomaly:</strong> LRU ranks all previously seen pages by recency of last use (independent of \(m\)). At step \(t\), both \(m\) frames and \(m + 1\) frames simply hold the \(m\) and \(m + 1\) most recently used pages, guaranteeing \(C(m, t) \subseteq C(m + 1, t)\).<br>
+          &bull; <strong>Why Optimal Never Suffers Belady's Anomaly:</strong> Optimal ranks pages by farthest next future reference (independent of \(m\)), likewise satisfying stack inclusion and yielding the <strong>theoretical minimum number of page faults</strong> possible without violating demand paging.<br>
+          &bull; <strong>Why Second Chance &amp; Clock Can Differ from LRU/Optimal:</strong> Although Second Chance and Clock approximate LRU using a \(1\)-bit hardware Reference Bit (\(R\)), they remain circular/FIFO-ordered scans that coalesce all accesses within a clock sweep into a binary \(R \in \{0, 1\}\) flag rather than a strict recency stack. Therefore, they do not satisfy exact stack inclusion and generally incur more faults than true LRU or Optimal.
+        </div>
+
+        <h3 class="sub-heading">4. Comprehensive Comparison of All Five Replacement Policies</h3>
+        <div class="vl-table-wrap">
+          <table class="vl-table text-left-cells">
+            <thead>
+              <tr><th>Comparison Criterion</th><th>FIFO</th><th>LRU</th><th>Optimal</th><th>Second Chance</th><th>Clock</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Victim Selection Rule</strong></td><td>Oldest arrival in RAM</td><td>Least recently accessed page</td><td>Farthest next future reference</td><td>Oldest FIFO slot with \(R = 0\)</td><td>Circular hand slot with \(R = 0\)</td></tr>
+              <tr><td><strong>Tracking Structure</strong></td><td>Linear arrival queue</td><td>Recency stack / timestamps</td><td>Offline future scan</td><td>FIFO queue + \(R\)-bit rotation</td><td>Circular buffer + moving pointer</td></tr>
+              <tr><td><strong>Stack Algorithm?</strong></td><td>No</td><td>Yes (Strict Inclusion)</td><td>Yes (Strict Inclusion)</td><td>No (FIFO + \(R\)-bit hybrid)</td><td>No (Equivalent to 2nd Chance)</td></tr>
+              <tr><td><strong>Belady's Anomaly?</strong></td><td><strong>Yes</strong> (Vulnerable)</td><td><strong>Never</strong></td><td><strong>Never</strong></td><td><strong>Possible</strong> (rare edge cases)</td><td><strong>Possible</strong> (same policy as SC)</td></tr>
+              <tr><td><strong>Fault Performance</strong></td><td>Higher faults; ignores locality</td><td>Low faults; exploits temporal locality</td><td><strong>Theoretical Minimum (\(F_{\min}\))</strong></td><td>Lower faults than FIFO via \(R\)-bit</td><td>Identical to Second Chance</td></tr>
+              <tr><td><strong>Runtime Overhead</strong></td><td>\(O(1)\) minimal hardware</td><td>High per-access stack update</td><td>Unrealizable in live OS</td><td>\(O(k)\) queue shift on \(R=1\)</td><td><strong>Amortized \(O(1)\)</strong> (no shifting)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3.10 -->
+        <h2 class="section-heading">3.10 Performance Metrics &amp; Hit/Fault Equations</h2>
+        <div class="equation-box">
+          Let \(\mathbf{N = H + F}\), where \(\mathbf{N}\) = Total References, \(\mathbf{H}\) = Page Hits, and \(\mathbf{F}\) = Page Faults.<br>
+          &bull; <strong>Hit Ratio</strong> \(= \mathbf{\dfrac{H}{N}}\) &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Hit Percentage</strong> \(= \mathbf{\dfrac{H}{N} \times 100\%}\)<br>
+          &bull; <strong>Fault Ratio</strong> \(= \mathbf{\dfrac{F}{N}}\) &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Fault Percentage</strong> \(= \mathbf{\dfrac{F}{N} \times 100\%}\)<br>
+          &bull; <strong>Victim Replacements</strong> \(= \mathbf{F - \text{Cold Fills}}\) &nbsp;(faults into free frames perform \(0\) evictions)
+        </div>
+
+        <!-- 3.11 -->
+        <h2 class="section-heading">3.11 Thrashing &amp; Real-World Applications</h2>
+        <p>
+          If active processes collectively demand more frames than physical RAM contains, the OS falls into <strong>Thrashing</strong>—spending nearly all its time swapping pages in and out instead of executing instructions. Modern kernels prevent thrashing using the <strong>Working Set Model</strong> (ensuring enough frames to cover recent active pages) and <strong>Page-Fault Frequency (PFF)</strong> control.
+        </p>
+        <ul>
+          <li><strong>Operating System Kernels:</strong> Linux, FreeBSD, and Windows use Clock / Two-Handed Clock variants combined with Dirty/Reference bits to manage page caches efficiently.</li>
+          <li><strong>CPU Hardware Caches:</strong> Small set-associative L1/L2 caches implement true or pseudo-LRU logic in silicon where associativity is low (e.g., 4- to 16-way).</li>
+          <li><strong>Database Buffer Pools:</strong> Systems such as PostgreSQL implement Clock-sweep buffer managers to retain hot index/table pages in RAM cleanly.</li>
+        </ul>
+
+        <div style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+          <a href="pretest.html" class="vl-btn vl-btn-primary">Proceed to Pretest &rarr;</a>
+          <a href="simulation.html" class="vl-btn vl-btn-orange">Launch Simulation &rarr;</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="vlabs-footer">
+    <div class="vlabs-footer-cols">
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Community Links</span>
+        <a href="https://www.sakshat.ac.in/" target="_blank" rel="noopener noreferrer">Sakshat Portal</a>
+        <a href="http://outreach.vlabs.ac.in/" target="_blank" rel="noopener noreferrer">Outreach Portal</a>
+        <a href="https://vlab.co.in/faq" target="_blank" rel="noopener noreferrer">FAQ: Virtual Labs</a>
+      </div>
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Contact Us</span>
+        <span>Phone: General Information: 011-26582050</span>
+        <span>Email: support@vlabs.ac.in</span>
+      </div>
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Follow Us</span>
+        <div class="social-links">
+          <a style="background:#55acee;" href="https://twitter.com/TheVirtualLabs" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
+            <svg viewBox="0 0 24 24"><path d="M22.46 6c-.77.35-1.6.58-2.46.69a4.3 4.3 0 0 0 1.88-2.38 8.59 8.59 0 0 1-2.72 1.04 4.28 4.28 0 0 0-7.3 3.9A12.15 12.15 0 0 1 3 4.8a4.28 4.28 0 0 0 1.32 5.71 4.24 4.24 0 0 1-1.94-.54v.05a4.28 4.28 0 0 0 3.43 4.2 4.3 4.3 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.97A8.59 8.59 0 0 1 2 19.54 12.12 12.12 0 0 0 8.56 21.5c7.88 0 12.2-6.53 12.2-12.2l-.01-.56A8.72 8.72 0 0 0 22.46 6z"/></svg>
+          </a>
+          <a style="background:#3b5998;" href="https://www.facebook.com/Virtual-Labs-IIT-Delhi-301510159983871/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+            <svg viewBox="0 0 24 24"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V6.65c0-1.05.29-1.73 1.76-1.73z"/></svg>
+          </a>
+          <a style="background:#e52d27;" href="https://www.youtube.com/watch?v=asxRaOgk6a0" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+            <svg viewBox="0 0 24 24"><path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.94C17.93 4.8 12 4.8 12 4.8s-5.93 0-7.64.45A2.75 2.75 0 0 0 2.42 7.2 28.9 28.9 0 0 0 2 12a28.9 28.9 0 0 0 .42 4.81 2.75 2.75 0 0 0 1.94 1.94c1.71.45 7.64.45 7.64.45s5.93 0 7.64-.45a2.75 2.75 0 0 0 1.94-1.94A28.9 28.9 0 0 0 22 12a28.9 28.9 0 0 0-.42-4.81zM10 15.1V8.9l5.2 3.1-5.2 3.1z"/></svg>
+          </a>
+          <a style="background:#2867B2;" href="https://in.linkedin.com/in/virtual-labs-008ba9136" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+            <svg viewBox="0 0 24 24"><path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM20.44 13.02c0-3.04-1.62-4.46-3.78-4.46a3.27 3.27 0 0 0-2.97 1.63V8.5H10.3c.04.96 0 11 0 11h3.38v-6.14c0-.33.02-.66.12-.9a2.08 2.08 0 0 1 1.95-1.39c1.38 0 1.93 1.05 1.93 2.59v5.84h3.38l-.02-6.48Z"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="vlabs-footer-bottom">
+      <a href="https://www.gnu.org/licenses/agpl-3.0.en.html" target="_blank" rel="noopener noreferrer">AGPL 3.0</a>
+      &nbsp;&amp;&nbsp;
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons (CC BY-NC-SA 4.0)</a>
+    </div>
+  </footer>
+
+  <script src="./assets/katex/katex.min.js"></script>
+  <script src="./assets/katex/contrib/auto-render.min.js"></script>
+  <script src="./js/main.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulation | Virtual Memory and Page Replacement - Virtual Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./assets/katex/katex.min.css">
+  <link rel="stylesheet" href="./css/layout.css?v=4">
+  <link rel="stylesheet" href="./css/style.css?v=5">
+  <link rel="stylesheet" href="./css/simulation.css?v=5">
+</head>
+<body class="vlabs-page light-theme">
+  <header class="vlabs-header">
+    <nav class="vlabs-navbar" aria-label="Main header navigation">
+      <div class="vlabs-header-left">
+        <button class="navbar-toggler" id="sidebarToggleBtn" type="button" aria-label="Toggle Navigation Menu">
+          <span class="navbar-toggler-icon"><span></span></span>
+        </button>
+        <a href="https://vlab.co.in" class="navbar-brand" target="_blank" rel="noopener noreferrer">
+          <img src="./assets/images/vlabs-color-small-moe.jpg" alt="Virtual Labs Logo" class="vlabs-logo">
+        </a>
+      </div>
+      <div class="vlabs-header-right">
+        <div class="svc-rating-display" id="headerStarsDisplay"></div>
+        <button type="button" class="v-button" id="rateMeBtn">Rate Me</button>
+        <button type="button" class="v-button" id="reportBugBtn">Report a Bug</button>
+      </div>
+    </nav>
+  </header>
+
+  <div class="nav-drawer-backdrop" id="popupMenu">
+    <div class="nav-drawer-dialog">
+      <div class="nav-drawer-header">
+        <img src="./assets/images/vlabs-color-small-moe.jpg" alt="Virtual Labs Logo" class="vlabs-logo">
+        <button type="button" class="modal-close-btn" id="closeDrawerBtn" aria-label="Close Menu">&times;</button>
+      </div>
+      <div class="nav-drawer-body nav-menu">
+        <a href="index.html">Aim</a>
+        <a href="theory.html">Theory</a>
+        <a href="pretest.html">Pretest</a>
+        <a href="procedure.html">Procedure</a>
+        <a href="simulation.html" class="current-item">Simulation</a>
+        <a href="posttest.html">Posttest</a>
+        <a href="references.html">References</a>
+        <a href="contributors.html">Contributors</a>
+        <a href="feedback.html">Feedback</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="vlabs-page-main">
+    <div class="breadcrumbs">
+      <a href="http://vlab.co.in/broad-area-computer-science-and-engineering" target="_blank" rel="noopener noreferrer">Computer Science and Engineering</a>
+      <span class="crumb-sep">&rsaquo;</span>
+      <a href="index.html" class="underline-crumb">Operating Systems Virtual Laboratory</a>
+      <span class="crumb-sep">&rsaquo;</span>
+      <a href="index.html">Experiments</a>
+    </div>
+
+    <div class="vlabs-body-row">
+      <aside class="sidebar" aria-label="Experiment Navigation">
+        <nav class="nav-menu">
+          <a href="index.html">Aim</a>
+          <a href="theory.html">Theory</a>
+          <a href="pretest.html">Pretest</a>
+          <a href="procedure.html">Procedure</a>
+          <a href="simulation.html" class="current-item">Simulation</a>
+          <a href="posttest.html">Posttest</a>
+          <a href="references.html">References</a>
+          <a href="contributors.html">Contributors</a>
+          <a href="feedback.html">Feedback</a>
+        </nav>
+      </aside>
+
+      <section class="vlabs-page-content sim-page-content">
+        <div class="exp-title-header">
+          <h1>Virtual Memory and Page Replacement</h1>
+        </div>
+
+        <section id="lab">
+          <div class="viewbar">
+            <span>Interactive Virtual Memory &amp; Page Replacement Simulator</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button id="themeToggleBtn" type="button" class="viewbar-btn">Light</button>
+              <button id="simDownloadBtn" type="button" class="viewbar-btn">Download Report</button>
+              <button id="fullscreenBtn" type="button" class="viewbar-btn" aria-pressed="false">&#x26F6; Full screen</button>
+            </div>
+          </div>
+
+          <div class="workgrid">
+            <!-- LEFT PANEL: SETUP & INPUTS -->
+            <aside class="lab-controls-panel" id="mainConfigCard" aria-label="Experiment controls">
+              <h3>1. Setup &amp; Inputs</h3>
+
+              <div class="ctrl-group">
+                <label for="presetSelect">Load Example</label>
+                <select id="presetSelect" class="select-control">
+                  <option value="basic" selected>Standard Example (7, 0, 1, 2, 0, 3, ...)</option>
+                  <option value="belady">Belady's Anomaly (1, 2, 3, 4, 1, 2, 5, ...)</option>
+                  <option value="secondChance">Reference-Bit Demo (2, 3, 2, 1, 5, 2, 4, ...)</option>
+                  <option value="custom">Custom Reference String</option>
+                </select>
+              </div>
+
+              <div class="ctrl-group">
+                <label for="refStringInput">Page Reference String</label>
+                <div class="ref-input-row">
+                  <input type="text" id="refStringInput" class="input-control mono" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" placeholder="e.g. 7, 0, 1, 2, 0, 3">
+                  <button type="button" class="btn btn-sm" id="randomRefBtn" title="Generate Random Valid Reference String">Random</button>
+                </div>
+                <div class="input-error hidden" id="refErrorMsg" role="alert"></div>
+              </div>
+
+              <div class="ctrl-group">
+                <label for="frameCountSelect">Physical Memory Frames</label>
+                <div style="display:flex; gap:6px;">
+                  <select id="frameCountSelect" class="select-control">
+                    <option value="2">2 Frames</option>
+                    <option value="3" selected>3 Frames</option>
+                    <option value="4">4 Frames</option>
+                    <option value="5">5 Frames</option>
+                    <option value="6">6 Frames</option>
+                    <option value="custom">Custom...</option>
+                  </select>
+                  <input type="number" id="customFrameInput" class="input-control mono hidden" min="1" max="10" value="4" style="width:74px;" aria-label="Custom Frame Count">
+                </div>
+                <div class="input-error hidden" id="frameErrorMsg" role="alert"></div>
+              </div>
+
+              <div class="ctrl-group">
+                <label for="algoSelect">Replacement Algorithm</label>
+                <select id="algoSelect" class="select-control">
+                  <option value="fifo">FIFO (First In First Out)</option>
+                  <option value="lru">LRU (Least Recently Used)</option>
+                  <option value="optimal">Optimal (Lookahead MIN)</option>
+                  <option value="secondChance">Second Chance (Queue + R-bit)</option>
+                  <option value="clock">Clock (Circular + R-bit)</option>
+                  <option value="compareAll">Compare All 5 Algorithms &rarr;</option>
+                </select>
+              </div>
+
+              <div id="simStatus" class="sim-status-box">
+                <div id="topStatusSummary"><strong>Algorithm:</strong> FIFO &nbsp;|&nbsp; <strong>Frames:</strong> 3 &nbsp;|&nbsp; <strong>References:</strong> 13 &nbsp;|&nbsp; <strong>Status:</strong> Ready</div>
+              </div>
+            </aside>
+
+            <!-- RIGHT PANEL: WORKSPACE TABS & ANIMATED STAGE -->
+            <article class="lab-stage-panel">
+              <div class="sim-mode-tabs" role="tablist">
+                <button type="button" class="mode-tab-btn active" data-tab="main">1. Step-by-Step Simulator</button>
+                <button type="button" class="mode-tab-btn" data-tab="belady">2. Belady's Anomaly Lab</button>
+                <button type="button" class="mode-tab-btn" data-tab="sc-clock">3. Second Chance vs. Clock</button>
+                <button type="button" class="mode-tab-btn" data-tab="compare">4. Compare All 5</button>
+              </div>
+
+              <div class="legend-strip" id="simLegendStrip" aria-label="State Key">
+                <span class="legend-label">Key:</span>
+                <span class="legend-item"><span class="swatch-dot dot-hit"></span> Page Hit</span>
+                <span class="legend-item"><span class="swatch-dot dot-fault"></span> Page Fault / Victim</span>
+                <span class="legend-item"><span class="swatch-dot dot-ptr"></span> Next Candidate / Pointer</span>
+                <span class="legend-item"><span class="swatch-dot dot-meta"></span> Reference Bit (\(R\))</span>
+              </div>
+
+              <!-- TAB 1: MAIN STEP-BY-STEP SIMULATOR -->
+              <div id="tabMain" class="tab-pane" style="display:flex; flex-direction:column; gap:12px;">
+                <section class="stage-toolbar">
+                  <div class="stage-toolbar-top">
+                    <span id="refProgressText">Step 0 of 13 (Initial Empty Memory)</span>
+                    <span class="status-pill blue" id="stepCounterPill">Step: 0 / 13</span>
+                  </div>
+                  <div class="playback-bar" style="padding:8px 0 4px 0; border:none; background:transparent;">
+                    <div class="playback-btns">
+                      <button type="button" class="btn" id="btnPlayPause">&#9654; Play</button>
+                      <button type="button" class="btn" id="btnPrev" disabled>&larr; Previous</button>
+                      <button type="button" class="btn" id="btnNext">Next &rarr;</button>
+                      <button type="button" class="btn" id="btnRunAll">&#9197; Run All</button>
+                      <button type="button" class="btn" id="btnReset">&#8634; Reset</button>
+                    </div>
+
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                      <div class="speed-pills" role="group" aria-label="Animation Speed">
+                        <span style="font-size:11.5px; font-weight:700; color:var(--text-muted); padding:0 4px;">Speed:</span>
+                        <button type="button" class="speed-btn" data-speed="0.5">0.5&times;</button>
+                        <button type="button" class="speed-btn active" data-speed="1">1&times;</button>
+                        <button type="button" class="speed-btn" data-speed="1.5">1.5&times;</button>
+                        <button type="button" class="speed-btn" data-speed="2">2&times;</button>
+                        <button type="button" class="speed-btn" data-speed="3">3&times;</button>
+                      </div>
+                    </div>
+                  </div>
+                  <progress id="simProgressBar" max="100" value="0" aria-label="Simulation Progress"></progress>
+                </section>
+
+                <section class="ref-strip-wrap">
+                  <div class="ref-strip-header">
+                    <span>Page Reference String Timeline (Click any token to jump to that step)</span>
+                  </div>
+                  <div class="ref-tokens-scroll" id="refTokensStrip"></div>
+                </section>
+
+                <div class="stage-grid">
+                  <section class="stage-card">
+                    <div class="stage-card-title">
+                      <span>Physical Memory Frames (Click to inspect)</span>
+                      <span class="status-pill" id="liveResultBadge">Initial State</span>
+                    </div>
+                    <div class="io-animation-lane" id="ioLane">
+                      <span style="font-size:13px; color:var(--text-muted);">Press <strong>Next &rarr;</strong> or <strong>Play</strong> to begin stepping through the reference string.</span>
+                    </div>
+                    <div class="frames-grid" id="framesGrid"></div>
+                    <div id="frameInspector" class="mini-card hidden" style="margin-top:10px;"></div>
+                  </section>
+
+                  <section class="stage-card">
+                    <div class="stage-card-title">
+                      <span id="algoVizTitle">Algorithm State Visualizer</span>
+                      <span class="status-pill purple" id="algoVizBadge">FIFO Queue</span>
+                    </div>
+                    <div id="algoVisualizerBody"></div>
+                  </section>
+                </div>
+
+                <div class="split-2-grid">
+                  <section class="stage-card">
+                    <div class="stage-card-title"><span>Step-by-Step Execution Explanation</span></div>
+                    <div class="explanation-box" id="stepExplanationBox">
+                      Memory is initially empty. All frames are marked free. Click <strong>Next &rarr;</strong> to process the first page reference.
+                    </div>
+                  </section>
+
+                  <section class="stage-card">
+                    <div class="stage-card-title">
+                      <span>Interactive Learning Checkpoint</span>
+                      <span class="status-pill purple">Concept Check</span>
+                    </div>
+                    <div id="interactiveCheckpointBox"></div>
+                  </section>
+                </div>
+
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Real-Time Performance Metrics</span>
+                    <span id="workloadNoteText" style="font-size:12px; font-weight:600; color:var(--text-muted);"></span>
+                  </div>
+                  <div class="metrics-grid" id="metricsGrid"></div>
+                </section>
+
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Complete Frame Trace Table (Click any row to inspect)</span>
+                    <label style="font-size:12.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                      <input type="checkbox" id="toggleMetaCol" checked> Show Metadata
+                    </label>
+                  </div>
+                  <div class="trace-table-wrap">
+                    <table class="trace-table" id="traceTable"></table>
+                  </div>
+                </section>
+              </div>
+
+              <!-- TAB 2: BELADY'S ANOMALY -->
+              <div id="tabBelady" class="tab-pane hidden" style="display:flex; flex-direction:column; gap:12px;">
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Belady's Anomaly &mdash; Synchronized 3-Frame vs. 4-Frame FIFO Experiment</span>
+                    <span class="status-pill red">Anomaly Demo</span>
+                  </div>
+                  <p style="margin:0 0 10px 0; font-size:13.5px; color:var(--text-secondary);">
+                    <strong>Belady's Anomaly:</strong> Normally, allocating more physical frames reduces page faults. Under FIFO, however, increasing frames can paradoxically <em>increase</em> page faults! Test <code class="vl-code">1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5</code> below.
+                  </p>
+                  <div class="config-grid" style="grid-template-columns: 2fr 1fr 1fr;">
+                    <div class="ctrl-group" style="margin:0;">
+                      <label for="beladyRefInput">Belady Reference String</label>
+                      <input type="text" id="beladyRefInput" class="input-control mono" value="1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5">
+                    </div>
+                    <div class="ctrl-group" style="margin:0;">
+                      <label for="beladyFrameA">Left Frames</label>
+                      <input type="number" id="beladyFrameA" class="input-control mono" min="1" max="8" value="3">
+                    </div>
+                    <div class="ctrl-group" style="margin:0;">
+                      <label for="beladyFrameB">Right Frames</label>
+                      <input type="number" id="beladyFrameB" class="input-control mono" min="1" max="8" value="4">
+                    </div>
+                  </div>
+                  <div class="input-error hidden" id="beladyErrorMsg" role="alert"></div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+                    <button type="button" class="btn btn-sm" id="beladyPlayBtn">&#9654; Play Sync</button>
+                    <button type="button" class="btn btn-sm" id="beladyPrevBtn">&larr; Prev</button>
+                    <button type="button" class="btn btn-sm" id="beladyNextBtn">Next &rarr;</button>
+                    <button type="button" class="btn btn-sm" id="beladyRunAllBtn">&#9197; Run All</button>
+                    <button type="button" class="btn btn-sm" id="beladyResetBtn">&#8634; Reset</button>
+                    <button type="button" class="btn btn-sm" id="beladyRestorePresetBtn">Classic Preset (9 vs 10)</button>
+                    <span class="status-pill blue" id="beladyStepPill" style="margin-left:auto;">Step: 0 / 12</span>
+                  </div>
+                </section>
+
+                <div id="beladyRefStrip" class="ref-strip-wrap"></div>
+                <div class="split-2-grid">
+                  <section class="stage-card" id="beladyLeftCard"></section>
+                  <section class="stage-card" id="beladyRightCard"></section>
+                </div>
+                <div id="beladyVerdictBanner" class="explanation-box"></div>
+
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Dynamic Frame-vs-Page-Fault Graph (All 5 Algorithms &amp; Belady Detection)</span>
+                    <span class="status-pill" id="beladyAnomalyPill">Checking...</span>
+                  </div>
+                  <div id="beladyChartBox"></div>
+                  <div id="beladyGraphInsightBox" class="explanation-box" style="margin-top:10px;"></div>
+                  <p style="margin:10px 0 0 0; font-size:13px; color:var(--text-secondary);">
+                    <strong>Stack Property Proof:</strong> <strong>LRU</strong> and <strong>Optimal</strong> obey \(C(k, t) \subseteq C(k + 1, t)\), so their curves never rise as frames increase. <strong>FIFO</strong> (and Clock/Second Chance variants) do not obey strict stack inclusion.
+                  </p>
+                </section>
+              </div>
+
+              <!-- TAB 3: SECOND CHANCE VS CLOCK SYNC -->
+              <div id="tabScClock" class="tab-pane hidden" style="display:flex; flex-direction:column; gap:12px;">
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Second Chance (Queue) vs. Clock (Circular Frames) &mdash; Synchronized Comparison</span>
+                    <span class="status-pill green" id="scClockVerifyPill">Equivalent Victim Selection</span>
+                  </div>
+                  <p style="margin:0 0 10px 0; font-size:13.5px; color:var(--text-secondary);">
+                    Both policies share the exact same replacement rule (FIFO + Reference Bit \(R\)). Second Chance moves \(R = 1\) pages to the queue tail, whereas Clock advances a circular hand &mdash; yielding identical hits, faults, and victims!
+                  </p>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <button type="button" class="btn btn-sm" id="scPlayBtn">&#9654; Play Sync</button>
+                    <button type="button" class="btn btn-sm" id="scPrevBtn">&larr; Prev</button>
+                    <button type="button" class="btn btn-sm" id="scNextBtn">Next &rarr;</button>
+                    <button type="button" class="btn btn-sm" id="scRunAllBtn">&#9197; Run All</button>
+                    <button type="button" class="btn btn-sm" id="scResetBtn">&#8634; Reset</button>
+                    <button type="button" class="btn btn-sm" id="scLoadExampleBtn">Load R-Bit Demo String</button>
+                    <span class="status-pill blue" id="scStepPill" style="margin-left:auto;">Step: 0</span>
+                  </div>
+                </section>
+
+                <div class="split-2-grid">
+                  <section class="stage-card" id="scLeftQueueCard"></section>
+                  <section class="stage-card" id="scRightClockCard"></section>
+                </div>
+              </div>
+
+              <!-- TAB 4: COMPARE ALL 5 ALGORITHMS -->
+              <div id="tabCompare" class="tab-pane hidden" style="display:flex; flex-direction:column; gap:12px;">
+                <section class="stage-card">
+                  <div class="stage-card-title">
+                    <span>Compare All Five Page Replacement Algorithms (Live Calculated Results)</span>
+                    <span class="status-pill blue" id="compareInfoPill"></span>
+                  </div>
+                  <div class="trace-table-wrap">
+                    <table class="trace-table" id="compareTable"></table>
+                  </div>
+                  <div id="compareConclusionBox" class="explanation-box" style="margin-top:10px;"></div>
+                </section>
+
+                <div class="split-2-grid">
+                  <section class="stage-card">
+                    <div class="stage-card-title"><span>Page Faults &amp; Hits Comparison</span></div>
+                    <div class="chart-box" id="compareCountCharts"></div>
+                  </section>
+                  <section class="stage-card">
+                    <div class="stage-card-title"><span>Hit % vs. Fault % &amp; Occupancy</span></div>
+                    <div class="chart-box" id="comparePctCharts"></div>
+                  </section>
+                </div>
+
+                <section class="stage-card" id="compareGraphSection">
+                  <div class="stage-card-title">
+                    <span>Interactive Frame-vs-Page-Fault Graph (All 5 Algorithms)</span>
+                    <span class="status-pill" id="compareAnomalyPill">Live Curve</span>
+                  </div>
+                  <div id="compareCurveChartBox"></div>
+                  <div id="compareGraphInsightBox" class="explanation-box" style="margin-top:10px;"></div>
+                </section>
+              </div>
+            </article>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="vlabs-footer">
+    <div class="vlabs-footer-cols">
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Community Links</span>
+        <a href="https://www.sakshat.ac.in/" target="_blank" rel="noopener noreferrer">Sakshat Portal</a>
+        <a href="http://outreach.vlabs.ac.in/" target="_blank" rel="noopener noreferrer">Outreach Portal</a>
+        <a href="https://vlab.co.in/faq" target="_blank" rel="noopener noreferrer">FAQ: Virtual Labs</a>
+      </div>
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Contact Us</span>
+        <span>Phone: General Information: 011-26582050</span>
+        <span>Email: support@vlabs.ac.in</span>
+      </div>
+      <div class="vlabs-footer-col">
+        <span class="vlabs-footer-sect-name">Follow Us</span>
+        <div class="social-links">
+          <a style="background:#55acee;" href="https://twitter.com/TheVirtualLabs" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
+            <svg viewBox="0 0 24 24"><path d="M22.46 6c-.77.35-1.6.58-2.46.69a4.3 4.3 0 0 0 1.88-2.38 8.59 8.59 0 0 1-2.72 1.04 4.28 4.28 0 0 0-7.3 3.9A12.15 12.15 0 0 1 3 4.8a4.28 4.28 0 0 0 1.32 5.71 4.24 4.24 0 0 1-1.94-.54v.05a4.28 4.28 0 0 0 3.43 4.2 4.3 4.3 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.97A8.59 8.59 0 0 1 2 19.54 12.12 12.12 0 0 0 8.56 21.5c7.88 0 12.2-6.53 12.2-12.2l-.01-.56A8.72 8.72 0 0 0 22.46 6z"/></svg>
+          </a>
+          <a style="background:#3b5998;" href="https://www.facebook.com/Virtual-Labs-IIT-Delhi-301510159983871/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+            <svg viewBox="0 0 24 24"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V6.65c0-1.05.29-1.73 1.76-1.73z"/></svg>
+          </a>
+          <a style="background:#e52d27;" href="https://www.youtube.com/watch?v=asxRaOgk6a0" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+            <svg viewBox="0 0 24 24"><path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.94C17.93 4.8 12 4.8 12 4.8s-5.93 0-7.64.45A2.75 2.75 0 0 0 2.42 7.2 28.9 28.9 0 0 0 2 12a28.9 28.9 0 0 0 .42 4.81 2.75 2.75 0 0 0 1.94 1.94c1.71.45 7.64.45 7.64.45s5.93 0 7.64-.45a2.75 2.75 0 0 0 1.94-1.94A28.9 28.9 0 0 0 22 12a28.9 28.9 0 0 0-.42-4.81zM10 15.1V8.9l5.2 3.1-5.2 3.1z"/></svg>
+          </a>
+          <a style="background:#2867B2;" href="https://in.linkedin.com/in/virtual-labs-008ba9136" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+            <svg viewBox="0 0 24 24"><path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM20.44 13.02c0-3.04-1.62-4.46-3.78-4.46a3.27 3.27 0 0 0-2.97 1.63V8.5H10.3c.04.96 0 11 0 11h3.38v-6.14c0-.33.02-.66.12-.9a2.08 2.08 0 0 1 1.95-1.39c1.38 0 1.93 1.05 1.93 2.59v5.84h3.38l-.02-6.48Z"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="vlabs-footer-bottom">
+      <a href="https://www.gnu.org/licenses/agpl-3.0.en.html" target="_blank" rel="noopener noreferrer">AGPL 3.0</a>
+      &nbsp;&amp;&nbsp;
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons (CC BY-NC-SA 4.0)</a>
+    </div>
+  </footer>
+
+  <script src="./assets/katex/katex.min.js"></script>
+  <script src="./assets/katex/contrib/auto-render.min.js"></script>
+  <script src="./js/main.js?v=4"></script>
+  <script src="./js/algorithms.js?v=5"></script>
+  <script src="./js/simulation_ui.js?v=5"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const lab = document.getElementById('lab');
+      const fsBtn = document.getElementById('fullscreenBtn');
+      const dlBtn = document.getElementById('simDownloadBtn');
+      if (fsBtn && lab) {
+        fsBtn.addEventListener('click', function () {
+          const isExp = lab.classList.toggle('expanded');
+          fsBtn.setAttribute('aria-pressed', String(isExp));
+          fsBtn.innerHTML = isExp ? '&#x2715; Exit Full screen' : '&#x26F6; Full screen';
+        });
+      }
+      if (dlBtn) {
+        dlBtn.addEventListener('click', function () {
+          const refRaw = document.getElementById('refStringInput').value;
+          const parsed = window.PageReplacementEngine.parseReferenceString(refRaw);
+          const errEl = document.getElementById('refErrorMsg');
+          if (!parsed.valid) {
+            if (errEl) { errEl.textContent = parsed.error; errEl.classList.remove('hidden'); }
+            return;
+          }
+          const frameSel = document.getElementById('frameCountSelect').value;
+          const frames = frameSel === 'custom'
+            ? Math.max(1, Math.min(10, parseInt(document.getElementById('customFrameInput').value, 10) || 3))
+            : Number(frameSel);
+          const cmp = window.PageReplacementEngine.compareAll(parsed.refs, frames);
+          let lines = [
+            'OPERATING SYSTEMS VIRTUAL LABORATORY - EXPERIMENT 7 REPORT',
+            'Virtual Memory and Page Replacement',
+            'Reference String: ' + parsed.refs.join(', '),
+            'Total References: ' + parsed.refs.length + ' | Physical Frames: ' + frames,
+            '-----------------------------------------------------------------',
+            'Algorithm          Hits   Faults  Replacements  Hit %    Fault %'
+          ];
+          Object.values(cmp).forEach(function (res) {
+            const m = res.metrics;
+            const meta = window.PageReplacementEngine.ALGORITHMS.find(function (a) { return a.id === res.algorithm; });
+            const label = meta ? meta.name : res.algorithm;
+            lines.push(
+              label.padEnd(18) + ' ' +
+              String(m.hits).padEnd(6) + ' ' +
+              String(m.faults).padEnd(7) + ' ' +
+              String(m.replacements).padEnd(13) + ' ' +
+              m.hitPercentage.toFixed(1).padEnd(8) + ' ' +
+              m.faultPercentage.toFixed(1) + '%'
+            );
+          });
+          window.VLabUI.triggerDownload('Experiment7_Page_Replacement_Report.txt', lines.join('\n'), 'text/plain;charset=utf-8');
+        });
+      }
+    });
+  </script>
+</body>
+</html>
